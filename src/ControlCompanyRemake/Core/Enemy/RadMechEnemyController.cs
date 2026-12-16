@@ -28,7 +28,7 @@ internal class RadMechEnemyController : EnemyAIController
 	private int visibleThreatsMask;
 
 	// Old Bird audio levels are never restored after control.
-	public override bool CanLeaveWithAI => false;
+	public override bool SupportsAIHandoff => false;
 
 	public override void InitializeEnemyController(PlayerActions playerActions, GameObject enemyGameObject)
 	{

@@ -24,7 +24,9 @@ internal class EnemyAIController : EnemyController
 
 	public EnemyAI EnemyAI => enemyAI;
 
-	public virtual bool CanLeaveWithAI => IsAIControlled && enemyAI != null && !enemyAI.isEnemyDead && enemyAI.IsEnemyAllowlisted();
+	public bool CanLeaveWithAI => IsAIControlled && SupportsAIHandoff;
+
+	public virtual bool SupportsAIHandoff => enemyAI != null && !enemyAI.isEnemyDead && enemyAI.IsEnemyAllowlisted();
 
 	public override void InitializeEnemyController(PlayerActions playerActions, GameObject enemyGameObject)
 	{

@@ -35,7 +35,9 @@ internal class ControlCenter : MonoBehaviour
 	private readonly SettingsMenu settings = new SettingsMenu();
 	private EnemyCatalog enemyCatalog;
 	private int spawnPageCount;
-	private string spawnFeedback;
+	private string feedback;
+	private float feedbackUntil;
+	private string Feedback => Time.unscaledTime < feedbackUntil ? feedback : null;
 	private string controlledEnemyName;
 	private bool crossAreaControl;
 
@@ -45,13 +47,9 @@ internal class ControlCenter : MonoBehaviour
 
 	private EnemyController currentControlledEnemy;
 
-	private int currentTargetIndex = 0;
-
 	private PlayerControllerB currentTarget;
 
 	private Mode currentMode = Mode.HOST;
-
-	private bool allowAllEnemies = false;
 
 	private bool? previousPushToTalk;
 
@@ -135,9 +133,8 @@ internal class ControlCenter : MonoBehaviour
 		{
 			Vector3 position = currentControlledEnemy != null ? currentControlledEnemy.transform.position : ghost.transform.position;
 			RemoveController();
-			EnableGhost(enable: true, position);
-			ghostController.EnableLight(isGhostIndoors);
-			currentMode = Mode.GHOST;
+			EnterGhost(position);
+			ShowFeedback($"{controlledEnemyName} is no longer in the round.");
 			return;
 		}
 		if (!activeRound || LocalInputBlocked)
@@ -157,7 +154,7 @@ internal class ControlCenter : MonoBehaviour
 		{
 			return;
 		}
-		if ((currentTarget == null || !currentTarget.isPlayerControlled || currentTarget.isPlayerDead) && GetAlivePlayers().Count > 0)
+		if (currentMode == Mode.HOST && !IsLiveTarget(currentTarget))
 		{
 			SetNextTargetPlayer(1);
 		}
@@ -206,7 +203,6 @@ internal class ControlCenter : MonoBehaviour
 		if (InputKeys.EXTENDED_MODE_KEY.wasPressedThisFrame)
 		{
 			isExtendedModeEnabled = !isExtendedModeEnabled;
-			allowAllEnemies = isExtendedModeEnabled;
 			RefreshEnemyPage(0);
 		}
 		switch (currentMode)
@@ -217,9 +213,10 @@ internal class ControlCenter : MonoBehaviour
 			{
 				ExitEnemyMode(leaveEnemyWithAI: InputKeys.CanUseShiftWithExit && Keyboard.current.shiftKey.isPressed);
 			}
-			else if (!crossAreaControl && InputKeys.ENEMY_TOGGLE_AI_KEY.wasPressedThisFrame)
+			else if (!crossAreaControl && InputKeys.ENEMY_TOGGLE_AI_KEY.wasPressedThisFrame && currentControlledEnemy.CanControlEnemy())
 			{
 				currentControlledEnemy.ToggleAIControl();
+				feedback = null;
 			}
 			else if (InputKeys.ENEMY_TOGGLE_LIGHT_KEY.wasPressedThisFrame)
 			{
@@ -227,13 +224,11 @@ internal class ControlCenter : MonoBehaviour
 			}
 			break;
 		case Mode.HOST:
-			if (InputKeys.HOST_GHOST_MODE_KEY.wasPressedThisFrame && currentTarget != null)
+			if (InputKeys.HOST_GHOST_MODE_KEY.wasPressedThisFrame && IsLiveTarget(currentTarget))
 			{
-				isGhostIndoors = IsTargetInside();
-				EnableGhost(enable: true, currentTarget.gameObject.transform.position);
-				ghostController.EnableLight(isGhostIndoors);
+				isGhostIndoors = currentTarget.isInsideFactory;
+				EnterGhost(currentTarget.transform.position);
 				EnableHostPlayer(enable: false);
-				currentMode = Mode.GHOST;
 			}
 			else if (InputKeys.CYCLE_KEY_LEFT.wasPressedThisFrame)
 			{
@@ -266,7 +261,7 @@ internal class ControlCenter : MonoBehaviour
 		case Mode.GHOST:
 			if (InputKeys.EXIT_KEY.wasPressedThisFrame)
 			{
-				EnableGhost(enable: false);
+				ghost.SetActive(false);
 				EnableHostPlayer(enable: true);
 				currentMode = Mode.HOST;
 				break;
@@ -324,13 +319,18 @@ internal class ControlCenter : MonoBehaviour
 		EnemyController enemyController = currentControlledEnemy;
 		if (leaveEnemyWithAI && (crossAreaControl || enemyController is not EnemyAIController { CanLeaveWithAI: true }))
 		{
+			ShowFeedback(!crossAreaControl && enemyController is EnemyAIController { SupportsAIHandoff: true }
+				? $"Press {InputKeys.ENEMY_TOGGLE_AI_KEY.displayName} to give control to AI first."
+				: $"Cannot leave this monster with AI. Press {InputKeys.EXIT_KEY.displayName} to exit.");
 			return;
 		}
 
-		EnableGhost(enable: true, enemyController.transform.position);
-		ghostController.EnableLight(isGhostIndoors);
+		EnterGhost(enemyController.transform.position);
 		RemoveController(leaveEnemyWithAI);
-		currentMode = Mode.GHOST;
+		if (leaveEnemyWithAI)
+		{
+			ShowFeedback($"{controlledEnemyName} is now under AI control.");
+		}
 	}
 
 	private bool EnemyWasRemoved() => currentControlledEnemy is EnemyAIController controller && controller.EnemyAI == null;
@@ -384,13 +384,18 @@ internal class ControlCenter : MonoBehaviour
 		return null;
 	}
 
-	private bool IsTargetInside()
+	private void ShowFeedback(string message)
 	{
-		return currentTarget != null && currentTarget.isInsideFactory;
+		feedback = message;
+		feedbackUntil = Time.unscaledTime + 4f;
 	}
 
 	private void OnGUI()
 	{
+		if (!settings.IsOpen && Event.current.type != EventType.Repaint)
+		{
+			return;
+		}
 		if (UIManager.Instance == null || Keyboard.current == null || !IsGameStarted() || (!showUI && !settings.IsOpen))
 		{
 			return;
@@ -409,8 +414,8 @@ internal class ControlCenter : MonoBehaviour
 			}
 			return;
 		}
-		PlayerControllerB host = GetHostPlayer();
-		if (inRoundEndPhase || gameInputBlocked)
+		PlayerControllerB host = GameNetworkManager.Instance.localPlayerController;
+		if (host == null || inRoundEndPhase || gameInputBlocked)
 		{
 			return;
 		}
@@ -419,7 +424,7 @@ internal class ControlCenter : MonoBehaviour
 			case Mode.ENEMY:
 				if (currentControlledEnemy != null && !EnemyWasRemoved())
 				{
-					ui.RenderMonster(currentControlledEnemy, controlledEnemyName, crossAreaControl, host);
+					ui.RenderMonster(currentControlledEnemy, controlledEnemyName, crossAreaControl, host, Feedback);
 				}
 				break;
 			case Mode.HOST:
@@ -432,30 +437,20 @@ internal class ControlCenter : MonoBehaviour
 					break;
 				}
 				ui.RenderGhost(enemyCatalog.ToString(), isGhostIndoors, currentSpawnEnemiesPage + 1, spawnPageCount,
-					currentSpawnableEnemyList, spawnFeedback, host, GetSpawnRestriction);
+					currentSpawnableEnemyList, Feedback, host, GetSpawnRestriction, isExtendedModeEnabled);
 				break;
 		}
 	}
 
-	private void EnableGhost(bool enable)
+	private void EnterGhost(Vector3 position)
 	{
-		EnableGhost(enable, Vector3.zero);
-	}
-
-	private void EnableGhost(bool enable, Vector3 position)
-	{
-		if (enable)
-		{
-			ghost.transform.position = position + new Vector3(0f, 0.5f, 0f);
-			ghost.transform.rotation = Quaternion.identity;
-			ghost.SetActive(value: true);
-			ChangeAudioListener(ghostController.AudioListener);
-			RefreshEnemyPage(0);
-		}
-		else
-		{
-			ghost.SetActive(value: false);
-		}
+		ghost.transform.SetPositionAndRotation(position + Vector3.up * 0.5f, Quaternion.identity);
+		ghost.SetActive(true);
+		ghostController.AudioListener.enabled = true;
+		ghostController.EnableLight(isGhostIndoors);
+		ChangeAudioListener(ghostController.AudioListener);
+		RefreshEnemyPage(currentMode == Mode.ENEMY ? currentSpawnEnemiesPage : 0);
+		currentMode = Mode.GHOST;
 	}
 
 	private void EnableHostPlayer(bool enable)
@@ -492,37 +487,27 @@ internal class ControlCenter : MonoBehaviour
 		previousPushToTalk = null;
 	}
 
+	private static bool IsLiveTarget(PlayerControllerB player) =>
+		player != null && player.isPlayerControlled && !player.isPlayerDead;
+
 	private void SetNextTargetPlayer(int direction)
 	{
-		List<PlayerControllerB> alivePlayers = GetAlivePlayers();
-		if (alivePlayers.Count == 0)
+		var players = StartOfRound.Instance.allPlayerScripts;
+		int index = currentTarget == null ? -1 : Array.IndexOf(players, currentTarget);
+		if (index < 0 && direction < 0)
 		{
-			SetCurrentTargetToHost();
-			ControlCompanyRemakePlugin.Instance.logger.LogMessage("Alive player count is zero");
+			index = 0;
 		}
-		else
+		for (int i = 0; i < players.Length; i++)
 		{
-			currentTargetIndex += direction;
-			if (currentTargetIndex >= alivePlayers.Count)
+			index = (index + direction + players.Length) % players.Length;
+			if (IsLiveTarget(players[index]))
 			{
-				currentTargetIndex = 0;
+				currentTarget = players[index];
+				return;
 			}
-			else if (currentTargetIndex < 0)
-			{
-				currentTargetIndex = alivePlayers.Count - 1;
-			}
-			currentTargetIndex = Mathf.Clamp(currentTargetIndex, 0, alivePlayers.Count - 1);
-			currentTarget = alivePlayers[currentTargetIndex];
 		}
-		ControlCompanyRemakePlugin.Instance.logger.LogMessage($"Current target index: {currentTargetIndex}");
-		ControlCompanyRemakePlugin.Instance.logger.LogMessage("Setting next target to: " + currentTarget?.playerUsername);
-	}
-
-	public void SetCurrentTargetToHost()
-	{
-		currentTargetIndex = 0;
-		currentTarget = GetHostPlayer();
-		ControlCompanyRemakePlugin.Instance.logger.LogMessage("Setting next target to host");
+		currentTarget = null;
 	}
 
 	private bool SelectedCatalogIsIndoors => enemyCatalog == EnemyCatalog.Auto ? isGhostIndoors : enemyCatalog == EnemyCatalog.Interior;
@@ -535,7 +520,7 @@ internal class ControlCenter : MonoBehaviour
 		spawnPageCount = (enemies.Count + spawnEnemiesPageSize - 1) / spawnEnemiesPageSize;
 		currentSpawnEnemiesPage = spawnPageCount == 0 ? 0 : (page % spawnPageCount + spawnPageCount) % spawnPageCount;
 		currentSpawnableEnemyList = enemies.Skip(currentSpawnEnemiesPage * spawnEnemiesPageSize).Take(spawnEnemiesPageSize).ToList();
-		spawnFeedback = null;
+		feedback = null;
 	}
 
 	private string GetSpawnRestriction(ControllableEnemy enemy)
@@ -596,7 +581,7 @@ internal class ControlCenter : MonoBehaviour
 		allIndoorEnemies = allIndoorEnemies.DedupeBy((ControllableEnemy enemy) => enemy.EnemyName).ToList();
 		allOutdoorEnemies = allOutdoorEnemies.DedupeBy((ControllableEnemy enemy) => enemy.EnemyName).ToList();
 		gameStartedTime = 0f;
-		SetCurrentTargetToHost();
+		currentTarget = GetHostPlayer();
 		ResetToDefault();
 		inRoundEndPhase = false;
 		ControlCompanyRemakePlugin.Instance.logger.LogMessage("Start of round initialization completed.");
@@ -638,13 +623,6 @@ internal class ControlCenter : MonoBehaviour
 	{
 		return (from player in GetAllPlayers()
 			where player.isPlayerDead
-			select player).ToList();
-	}
-
-	public List<PlayerControllerB> GetAlivePlayers()
-	{
-		return (from player in GetAllPlayers()
-			where !player.isPlayerDead
 			select player).ToList();
 	}
 
@@ -710,7 +688,7 @@ internal class ControlCenter : MonoBehaviour
 
 	public List<ControllableEnemy> GetSpawnableIndoorEnemies()
 	{
-		return allowAllEnemies ? GetIndoorEnemyList() : GetAllowListedIndoorEnemies();
+		return isExtendedModeEnabled ? GetIndoorEnemyList() : GetAllowListedIndoorEnemies();
 	}
 
 	public List<ControllableEnemy> GetAllowListedIndoorEnemies()
@@ -722,7 +700,7 @@ internal class ControlCenter : MonoBehaviour
 
 	public List<ControllableEnemy> GetIndoorEnemyList()
 	{
-		return allowAllEnemies ? allIndoorEnemies : indoorEnemiesOfLevel;
+		return isExtendedModeEnabled ? allIndoorEnemies : indoorEnemiesOfLevel;
 	}
 
 	public List<ControllableEnemy> GetAllIndoorEnemiesAcrossAllMapsList()
@@ -754,7 +732,7 @@ internal class ControlCenter : MonoBehaviour
 
 	public List<ControllableEnemy> GetSpawnableOutdoorEnemies()
 	{
-		return allowAllEnemies ? GetOutdoorEnemyList() : GetAllowListedOutdoorEnemies();
+		return isExtendedModeEnabled ? GetOutdoorEnemyList() : GetAllowListedOutdoorEnemies();
 	}
 
 	public List<ControllableEnemy> GetAllowListedOutdoorEnemies()
@@ -766,7 +744,7 @@ internal class ControlCenter : MonoBehaviour
 
 	public List<ControllableEnemy> GetOutdoorEnemyList()
 	{
-		return allowAllEnemies ? allOutdoorEnemies : outdoorEnemiesOfLevel;
+		return isExtendedModeEnabled ? allOutdoorEnemies : outdoorEnemiesOfLevel;
 	}
 
 	public List<ControllableEnemy> GetAllOutdoorEnemiesAcrossAllMapsList()
@@ -843,7 +821,7 @@ internal class ControlCenter : MonoBehaviour
 		string restriction = GetSpawnRestriction(enemy);
 		if (restriction != null)
 		{
-			spawnFeedback = $"{enemy.EnemyName}: {restriction}";
+			ShowFeedback($"{enemy.EnemyName}: {restriction}");
 			return;
 		}
 
@@ -856,7 +834,7 @@ internal class ControlCenter : MonoBehaviour
 			if (agent == null || !NavMesh.SamplePosition(position, out NavMeshHit hit, 1.5f,
 				new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask }))
 			{
-				spawnFeedback = $"{enemy.EnemyName}: no navigable ground nearby.";
+				ShowFeedback($"{enemy.EnemyName}: no navigable ground nearby.");
 				return;
 			}
 			position = hit.position;
@@ -889,14 +867,14 @@ internal class ControlCenter : MonoBehaviour
 		EnemyController controller = SpawnControllableEnemy(enemy, position, rotation, crossArea);
 		if (controller == null)
 		{
-			spawnFeedback = $"{enemy.EnemyName}: spawn failed. See BepInEx log.";
+			ShowFeedback($"{enemy.EnemyName}: spawn failed. See BepInEx log.");
 			return;
 		}
 		currentControlledEnemy = controller;
 		controlledEnemyName = enemy.EnemyName;
 		crossAreaControl = crossArea;
-		spawnFeedback = null;
-		EnableGhost(enable: false);
+		feedback = null;
+		ghost.SetActive(false);
 		currentMode = Mode.ENEMY;
 	}
 

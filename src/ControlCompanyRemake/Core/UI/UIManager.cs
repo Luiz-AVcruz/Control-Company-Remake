@@ -17,6 +17,7 @@ internal class UIManager : MonoBehaviour
 	private GUIStyle text;
 	private GUIStyle detail;
 	private GUIStyle keyStyle;
+	private GUIStyle footerStyle;
 
 	public static UIManager Instance { get; private set; }
 
@@ -29,6 +30,7 @@ internal class UIManager : MonoBehaviour
 			title = Label(20, Color.white, FontStyle.Bold);
 			text = Label(14, new Color(0.92f, 0.95f, 0.96f));
 			detail = Label(13, Muted);
+			footerStyle = new GUIStyle(detail) { wordWrap = true };
 			keyStyle = Label(12, Accent, FontStyle.Bold, TextAnchor.MiddleCenter);
 		}
 		float scale = Mathf.Clamp(Screen.height / 900f, 0.55f, 1.8f);
@@ -55,24 +57,27 @@ internal class UIManager : MonoBehaviour
 
 	public void RenderHost(PlayerControllerB target, bool extended)
 	{
-		var rows = new List<(string, string)>
+		var rows = new List<(string, string)>();
+		if (target != null)
 		{
-			(InputKeys.HOST_GHOST_MODE_KEY.displayName, "Enter ghost mode"),
-			(PageKeys(), "Change target"),
-			(InputKeys.EXTENDED_MODE_KEY.displayName, extended ? "Use normal catalog" : "Use extended catalog")
-		};
+			rows.Add((InputKeys.HOST_GHOST_MODE_KEY.displayName, "Enter ghost mode"));
+			rows.Add((PageKeys(), "Change target"));
+		}
+		rows.Add(CatalogToggle(extended));
 		if (extended)
 		{
-			rows.Add((InputKeys.HOST_GIVE_CREDITS_KEY.displayName, "Add credits"));
+			rows.Add((InputKeys.HOST_GIVE_CREDITS_KEY.displayName, "Add 100 credits"));
 			rows.Add((InputKeys.HOST_TELEPORT_TO_ENTRANCE_KEY.displayName, "Teleport to entrance"));
 		}
 		rows.Add(("Ctrl+Insert", "Settings"));
 		rows.Add((InputKeys.TOGGLE_UI_KEY.displayName, "Hide HUD"));
-		Draw("Player", $"Target  ·  {target?.playerUsername ?? "No target"}", rows);
+		string state = target == null ? "Waiting for a living player"
+			: $"{target.playerUsername}  ·  {(target.isInsideFactory ? "Interior" : "Exterior")}";
+		Draw("Player", state, rows);
 	}
 
 	public void RenderGhost(string catalog, bool indoors, int page, int pages, IReadOnlyList<ControllableEnemy> enemies,
-		string feedback, PlayerControllerB host, Func<ControllableEnemy, string> unavailable)
+		string feedback, PlayerControllerB host, Func<ControllableEnemy, string> unavailable, bool extended)
 	{
 		var rows = new List<(string, string)>();
 		for (int i = 0; i < enemies.Count; i++)
@@ -92,6 +97,8 @@ internal class UIManager : MonoBehaviour
 			rows.Add((PageKeys(), "Change page"));
 		}
 		rows.Add((InputKeys.CATALOG_KEY.displayName, "Change catalog"));
+		rows.Add(CatalogToggle(extended));
+		rows.Add((InputKeys.CONTROLLER_USE_KEY.displayName, "Open nearby door"));
 		rows.Add((InputKeys.EXIT_KEY.displayName, "Return to player"));
 		rows.Add(("Ctrl+Insert", "Settings"));
 		rows.Add((InputKeys.TOGGLE_UI_KEY.displayName, "Hide HUD"));
@@ -111,19 +118,21 @@ internal class UIManager : MonoBehaviour
 		Draw("Ghost", "Scrap", rows, HostStatus(host));
 	}
 
-	public void RenderMonster(EnemyController controller, string enemyName, bool crossArea, PlayerControllerB host)
+	public void RenderMonster(EnemyController controller, string enemyName, bool crossArea, PlayerControllerB host, string feedback)
 	{
 		var rows = new List<(string, string)>();
-		if (!controller.IsAIControlled)
+		bool alive = controller.CanControlEnemy();
+		if (alive && !controller.IsAIControlled)
 		{
 			AddSkill(rows, InputKeys.ENEMY_PRIMARY_SKILL_BUTTON?.shortDisplayName, controller.GetPrimarySkillName());
 			AddSkill(rows, InputKeys.ENEMY_SECONDARY_SKILL_BUTTON?.shortDisplayName, controller.GetSecondarySkillName());
+			rows.Add((InputKeys.LOCK_ENEMY_ROTATION_KEY.displayName, "Hold to lock rotation"));
 		}
-		if (crossArea)
+		if (alive && crossArea)
 		{
 			rows.Add((null, "AI handoff unavailable in this area"));
 		}
-		else
+		else if (alive)
 		{
 			rows.Add((InputKeys.ENEMY_TOGGLE_AI_KEY.displayName, controller.IsAIControlled ? "Take control" : "Give control to AI"));
 			if (InputKeys.CanUseShiftWithExit && controller is EnemyAIController { CanLeaveWithAI: true })
@@ -131,11 +140,13 @@ internal class UIManager : MonoBehaviour
 				rows.Add(($"Shift+{InputKeys.EXIT_KEY.displayName}", "Leave with AI"));
 			}
 		}
+		rows.Add((InputKeys.CONTROLLER_USE_KEY.displayName, "Open nearby door"));
 		rows.Add((InputKeys.ENEMY_TOGGLE_LIGHT_KEY.displayName, "Toggle light"));
-		rows.Add((InputKeys.EXIT_KEY.displayName, "Return to ghost"));
+		rows.Add((InputKeys.EXIT_KEY.displayName, alive && controller is EnemyAIController ? "Remove monster and return to ghost" : "Return to ghost"));
 		rows.Add(("Ctrl+Insert", "Settings"));
 		rows.Add((InputKeys.TOGGLE_UI_KEY.displayName, "Hide HUD"));
-		Draw("Monster", $"{enemyName}  ·  {(controller.IsAIControlled ? "AI control" : "Manual control")}", rows, HostStatus(host));
+		string state = !alive ? "Dead" : controller.IsAIControlled ? "AI control" : "Manual control";
+		Draw("Monster", $"{enemyName}  ·  {state}", rows, feedback ?? HostStatus(host));
 	}
 
 	private void Draw(string heading, string state, List<(string Key, string Action)> rows, string footer = null)
@@ -162,7 +173,6 @@ internal class UIManager : MonoBehaviour
 		}
 		if (footer != null)
 		{
-			var footerStyle = new GUIStyle(detail) { wordWrap = true };
 			GUI.Label(new Rect(panel.x + 14, y + 3, width - 28, 40), footer, footerStyle);
 		}
 	}
@@ -177,14 +187,18 @@ internal class UIManager : MonoBehaviour
 		var voice = StartOfRound.Instance.voiceChatModule;
 		string mic = voice == null || !IngamePlayerSettings.Instance.settings.micEnabled
 			? "Mic off" : voice.IsMuted ? "Mic muted" : "Mic open";
-		return $"{proximity}  ·  {mic}  ·  {InputKeys.HOST_LISTEN_KEY.displayName} to listen";
+		string audio = InputKeys.HOST_LISTEN_KEY.isPressed ? "Listening from player" : $"Hold {InputKeys.HOST_LISTEN_KEY.displayName} to listen";
+		return $"{proximity}  ·  {mic}  ·  {audio}";
 	}
+
+	private static (string, string) CatalogToggle(bool extended) =>
+		(InputKeys.EXTENDED_MODE_KEY.displayName, extended ? "Use normal catalog" : "Use extended catalog");
 
 	private static string PageKeys() => $"{InputKeys.CYCLE_KEY_LEFT.displayName} / {InputKeys.CYCLE_KEY_RIGHT.displayName}";
 
 	private static void AddSkill(List<(string, string)> rows, string key, string name)
 	{
-		if (!string.IsNullOrWhiteSpace(name))
+		if (key != null && !string.IsNullOrWhiteSpace(name))
 		{
 			rows.Add((key, name));
 		}

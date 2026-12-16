@@ -21,16 +21,22 @@ Host a game and land on a moon. The HUD shows the shortcuts for your current mod
 | Ghost | F1–F12 | Spawn and control the enemy listed next to that key. |
 | Ghost | O / P | Change enemy page. |
 | Ghost | Page Up | Cycle through Auto, Interior, and Exterior. |
+| Ghost or Monster | E | Open a nearby door. |
 | Ghost | Esc | Return to your character. |
 | Monster | Left / right click | Use the abilities shown on the HUD. |
 | Monster | F1 | Switch between manual control and AI. |
-| Monster | Esc | Exit to Ghost mode. |
+| Monster | Hold right Alt | Lock monster rotation. |
+| Monster | L | Toggle the camera light. |
+| Monster | Esc | Return to Ghost mode and remove the spawned monster if alive. |
 | Monster | Shift+Esc | Exit to Ghost mode and leave the monster in the round when **Leave with AI** is shown. |
 | Ghost or Monster | Hold left Alt | Listen from your character while they're alive. |
 | Any | Ctrl+Insert | Open shortcut settings. |
+| Any | 0 | Toggle the extended enemy catalog. |
 | Any | U | Show or hide the HUD. |
 
 Movement and sprint use your Lethal Company bindings. In Ghost mode, **Auto** follows your current area. **Interior** and **Exterior** choose which enemies to list. The HUD shows the actual spawn area.
+
+To keep a supported monster in the round, press **F1** in Monster mode to hand control to the AI, then **Shift+Esc**. If the handoff is unavailable, the HUD explains why. Returning to Ghost mode keeps your catalog page.
 
 ## Build
 
@@ -48,7 +54,7 @@ The DLL is written to `src/ControlCompanyRemake/bin/Release/net48/ControlCompany
 
 ## Testing
 
-BepInEx loaded version 0.2.0. The HUD and shortcut editor still need an in-round check. Enemy movement and AI handoff still need to be checked from a guest running the base game. Ghost Girl control is a known issue.
+BepInEx loaded an earlier 0.2.0 build. The latest input and HUD changes still need an in-round check. Enemy movement and AI handoff still need to be checked from a guest running the base game. Ghost Girl control is a known issue.
 
 ## Credits
 
