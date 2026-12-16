@@ -7,7 +7,6 @@ using ControlCompanyRemake.Core.Enemy.NonStandardEnemy;
 using ControlCompanyRemake.Core.Extentions;
 using ControlCompanyRemake.Core.Input;
 using ControlCompanyRemake.Core.UI;
-using Dissonance;
 using GameNetcodeStuff;
 using Unity.Netcode;
 using UnityEngine;
@@ -28,7 +27,10 @@ internal class ControlCenter : MonoBehaviour
 	private enum EnemyCatalog { Auto, Interior, Exterior }
 
 	public static ControlCenter Instance;
-	public static bool LocalInputBlocked => Instance != null && Instance.settings.BlocksInput;
+	public static bool LocalInputBlocked => Instance != null && (Instance.gameInputBlocked || Instance.settings.BlocksInput);
+
+	private bool gameInputBlocked;
+	private bool gameMenuOpen;
 
 	private readonly SettingsMenu settings = new SettingsMenu();
 	private EnemyCatalog enemyCatalog;
@@ -51,7 +53,7 @@ internal class ControlCenter : MonoBehaviour
 
 	private bool allowAllEnemies = false;
 
-	private bool initialMicPushToTalkSetting = false;
+	private bool? previousPushToTalk;
 
 	private bool isExtendedModeEnabled = false;
 
@@ -116,17 +118,34 @@ internal class ControlCenter : MonoBehaviour
 	private void OnDisable()
 	{
 		settings.Reset();
+		RestorePushToTalk();
 	}
 
 	private void Update()
 	{
 		bool activeRound = IsGameStarted();
 		PlayerControllerB host = activeRound && IsHost() ? GameNetworkManager.Instance.localPlayerController : null;
-		bool canOpenSettings = host != null && !inRoundEndPhase && !host.inTerminalMenu && !host.inSpecialMenu
-			&& (host.quickMenuManager == null || !host.quickMenuManager.isMenuOpen) && (currentMode != Mode.HOST || !host.isTypingChat);
-		settings.Update(host, canOpenSettings);
-		if (!activeRound || settings.BlocksInput || Keyboard.current == null)
+		UpdateInputFocus(host);
+		settings.Update(host, host != null && !inRoundEndPhase && !host.inTerminalMenu && !gameInputBlocked);
+		if (host != null && currentMode != Mode.HOST)
 		{
+			host.isTypingChat = true;
+		}
+		if (host != null && currentMode == Mode.ENEMY && (currentControlledEnemy == null || EnemyWasRemoved()))
+		{
+			Vector3 position = currentControlledEnemy != null ? currentControlledEnemy.transform.position : ghost.transform.position;
+			RemoveController();
+			EnableGhost(enable: true, position);
+			ghostController.EnableLight(isGhostIndoors);
+			currentMode = Mode.GHOST;
+			return;
+		}
+		if (!activeRound || LocalInputBlocked)
+		{
+			if (host != null && currentControlledEnemy != null)
+			{
+				currentControlledEnemy.UpdateSkills(allowInput: false);
+			}
 			return;
 		}
 		if (InputKeys.TOGGLE_UI_KEY.wasPressedThisFrame)
@@ -134,7 +153,7 @@ internal class ControlCenter : MonoBehaviour
 			showUI = !showUI;
 		}
 		gameStartedTime += Time.deltaTime;
-		if (!IsHost() || inRoundEndPhase)
+		if (host == null || inRoundEndPhase)
 		{
 			return;
 		}
@@ -151,61 +170,39 @@ internal class ControlCenter : MonoBehaviour
 			ghost.SetActive(value: false);
 			ControlCompanyRemakePlugin.Instance.logger.LogInfo("Creating ghost");
 		}
-		if (currentMode == Mode.ENEMY && currentControlledEnemy == null)
-		{
-			EnableGhost(enable: true, ghost.transform.position);
-			crossAreaControl = false;
-			currentMode = Mode.GHOST;
-		}
-
 		if (currentMode != Mode.HOST)
 		{
-			GetHostPlayer().isTypingChat = true;
-		}
-		if (IsListeningFromHost() && !IsHostDead() && currentMode != Mode.HOST)
-		{
-			if (ghostController != null)
-			{
-				ghostController.AudioListener.enabled = false;
-			}
-			if (currentControlledEnemy != null)
-			{
-				currentControlledEnemy.AudioListener.enabled = false;
-			}
-			GetHostPlayer().activeAudioListener.enabled = true;
-			ChangeAudioListener(GetHostPlayer().activeAudioListener);
-		}
-		else if (currentMode == Mode.GHOST)
-		{
-			if (ghostController != null && ghostController.IsInitialized)
-			{
-				GetHostPlayer().activeAudioListener.enabled = false;
-				ghostController.AudioListener.enabled = true;
-				ChangeAudioListener(ghostController.AudioListener);
-			}
-		}
-		else if (currentMode == Mode.ENEMY)
-		{
-			if (currentControlledEnemy.IsInitialized)
-			{
-				GetHostPlayer().activeAudioListener.enabled = false;
-				currentControlledEnemy.AudioListener.enabled = true;
-				ChangeAudioListener(currentControlledEnemy.AudioListener);
-			}
-		}
-		else if (currentMode == Mode.HOST)
-		{
-			ChangeAudioListener(GetHostPlayer().activeAudioListener);
+			AudioListener remote = currentMode == Mode.GHOST ? ghostController.AudioListener : currentControlledEnemy.AudioListener;
+			bool listenHere = InputKeys.HOST_LISTEN_KEY.isPressed && !host.isPlayerDead;
+			remote.enabled = !listenHere;
+			host.activeAudioListener.enabled = listenHere;
+			ChangeAudioListener(listenHere ? host.activeAudioListener : remote);
 		}
 		InputUpdate();
 	}
 
+	private void UpdateInputFocus(PlayerControllerB host)
+	{
+		bool menuOpen = host != null && (host.inSpecialMenu || (host.quickMenuManager != null && host.quickMenuManager.isMenuOpen)
+			|| (host.inTerminalMenu && ConfigManager.Instance.DisableWhileUsingTerminal) || IsChatOpen(host));
+		// The key that dismissed a game menu still belongs to that menu.
+		gameInputBlocked = menuOpen || gameMenuOpen || Keyboard.current == null;
+		gameMenuOpen = menuOpen;
+	}
+
+	private bool IsChatOpen(PlayerControllerB host)
+	{
+		// Ghost and Monster use isTypingChat to suppress the player's movement.
+		if (currentMode == Mode.HOST)
+		{
+			return host.isTypingChat;
+		}
+		var hud = HUDManager.Instance;
+		return hud != null && hud.typingIndicator != null && hud.typingIndicator.enabled;
+	}
+
 	private void InputUpdate()
 	{
-		if (!IsGameStarted() || !IsHost() || inRoundEndPhase || (ConfigManager.Instance.DisableWhileUsingTerminal && GetHostPlayer().inTerminalMenu))
-		{
-			return;
-		}
 		if (InputKeys.EXTENDED_MODE_KEY.wasPressedThisFrame)
 		{
 			isExtendedModeEnabled = !isExtendedModeEnabled;
@@ -215,26 +212,7 @@ internal class ControlCenter : MonoBehaviour
 		switch (currentMode)
 		{
 		case Mode.ENEMY:
-			if (!currentControlledEnemy.IsAIControlled && currentControlledEnemy.CanControlEnemy())
-			{
-				if (InputKeys.ENEMY_PRIMARY_SKILL_BUTTON.wasPressedThisFrame)
-				{
-					currentControlledEnemy.UsePrimarySkill();
-				}
-				else if (InputKeys.ENEMY_PRIMARY_SKILL_BUTTON.wasReleasedThisFrame)
-				{
-					currentControlledEnemy.ReleasePrimarySkill();
-				}
-				else if (InputKeys.ENEMY_SECONDARY_SKILL_BUTTON.wasPressedThisFrame)
-				{
-					currentControlledEnemy.UseSecondarySkill();
-				}
-				else if (InputKeys.ENEMY_SECONDARY_SKILL_BUTTON.wasReleasedThisFrame)
-				{
-					currentControlledEnemy.ReleaseSecondarySkill();
-				}
-				currentControlledEnemy.SetLockEnemyRotation(InputKeys.LOCK_ENEMY_ROTATION_KEY.isPressed);
-			}
+			currentControlledEnemy.UpdateSkills(allowInput: true);
 			if (InputKeys.EXIT_KEY.wasPressedThisFrame)
 			{
 				ExitEnemyMode(leaveEnemyWithAI: InputKeys.CanUseShiftWithExit && Keyboard.current.shiftKey.isPressed);
@@ -249,7 +227,7 @@ internal class ControlCenter : MonoBehaviour
 			}
 			break;
 		case Mode.HOST:
-			if (InputKeys.HOST_GHOST_MODE_KEY.wasPressedThisFrame)
+			if (InputKeys.HOST_GHOST_MODE_KEY.wasPressedThisFrame && currentTarget != null)
 			{
 				isGhostIndoors = IsTargetInside();
 				EnableGhost(enable: true, currentTarget.gameObject.transform.position);
@@ -291,7 +269,6 @@ internal class ControlCenter : MonoBehaviour
 				EnableGhost(enable: false);
 				EnableHostPlayer(enable: true);
 				currentMode = Mode.HOST;
-				GetHostPlayer().isTypingChat = false;
 				break;
 			}
 			if (InputKeys.CATALOG_KEY.wasPressedThisFrame)
@@ -352,19 +329,30 @@ internal class ControlCenter : MonoBehaviour
 
 		EnableGhost(enable: true, enemyController.transform.position);
 		ghostController.EnableLight(isGhostIndoors);
-		if (leaveEnemyWithAI)
+		RemoveController(leaveEnemyWithAI);
+		currentMode = Mode.GHOST;
+	}
+
+	private bool EnemyWasRemoved() => currentControlledEnemy is EnemyAIController controller && controller.EnemyAI == null;
+
+	private void RemoveController(bool leaveEnemyWithAI = false)
+	{
+		if (currentControlledEnemy != null)
 		{
-			// DestroyAndCleanUp also despawns the enemy.
-			enemyController.gameObject.SetActive(false);
-			UnityEngine.Object.Destroy(enemyController.gameObject);
-		}
-		else
-		{
-			enemyController.DestroyAndCleanUp();
+			currentControlledEnemy.AudioListener.enabled = false;
+			if (leaveEnemyWithAI || EnemyWasRemoved())
+			{
+				// Only discard the local controller. Cleanup would touch the network enemy.
+				currentControlledEnemy.gameObject.SetActive(false);
+				UnityEngine.Object.Destroy(currentControlledEnemy.gameObject);
+			}
+			else
+			{
+				currentControlledEnemy.DestroyAndCleanUp();
+			}
 		}
 		currentControlledEnemy = null;
 		crossAreaControl = false;
-		currentMode = Mode.GHOST;
 	}
 
 	private void ChangeAudioListener(AudioListener audioListener)
@@ -422,14 +410,14 @@ internal class ControlCenter : MonoBehaviour
 			return;
 		}
 		PlayerControllerB host = GetHostPlayer();
-		if (inRoundEndPhase || (ConfigManager.Instance.DisableWhileUsingTerminal && host.inTerminalMenu))
+		if (inRoundEndPhase || gameInputBlocked)
 		{
 			return;
 		}
 		switch (currentMode)
 		{
 			case Mode.ENEMY:
-				if (currentControlledEnemy != null)
+				if (currentControlledEnemy != null && !EnemyWasRemoved())
 				{
 					ui.RenderMonster(currentControlledEnemy, controlledEnemyName, crossAreaControl, host);
 				}
@@ -447,11 +435,6 @@ internal class ControlCenter : MonoBehaviour
 					currentSpawnableEnemyList, spawnFeedback, host, GetSpawnRestriction);
 				break;
 		}
-	}
-
-	private bool IsHostDead()
-	{
-		return GetHostPlayer().isPlayerDead;
 	}
 
 	private void EnableGhost(bool enable)
@@ -478,13 +461,11 @@ internal class ControlCenter : MonoBehaviour
 	private void EnableHostPlayer(bool enable)
 	{
 		PlayerControllerB hostPlayer = GetHostPlayer();
+		hostPlayer.isTypingChat = !enable;
 		if (enable)
 		{
-			if (ConfigManager.Instance.ForcePushToTalkWhileInMonsterMode)
-			{
-				ResetMicPushToTalk();
-			}
-			GetHostPlayer().activeAudioListener.enabled = true;
+			RestorePushToTalk();
+			hostPlayer.activeAudioListener.enabled = true;
 			hostPlayer.playerActions.Movement.PingScan.Enable();
 			ChangeAudioListener(hostPlayer.activeAudioListener);
 			StartOfRound.Instance.activeCamera.enabled = true;
@@ -493,42 +474,22 @@ internal class ControlCenter : MonoBehaviour
 		{
 			if (ConfigManager.Instance.ForcePushToTalkWhileInMonsterMode)
 			{
-				ForceMicPushToTalk();
+				previousPushToTalk = IngamePlayerSettings.Instance.settings.pushToTalk;
+				IngamePlayerSettings.Instance.settings.pushToTalk = true;
 			}
-			GetHostPlayer().activeAudioListener.enabled = false;
+			hostPlayer.activeAudioListener.enabled = false;
 			hostPlayer.playerActions.Movement.PingScan.Disable();
 			StartOfRound.Instance.activeCamera.enabled = false;
 		}
 	}
 
-	private void EnablePlayer2DMics(bool enable, List<PlayerControllerB> players)
+	private void RestorePushToTalk()
 	{
-		foreach (PlayerControllerB player in players)
+		if (previousPushToTalk.HasValue && IngamePlayerSettings.Instance != null)
 		{
-			if (player.isHostPlayerObject)
-			{
-				continue;
-			}
-			AudioSource currentVoiceChatAudioSource = player.currentVoiceChatAudioSource;
-			if (enable)
-			{
-				if (currentVoiceChatAudioSource != null)
-				{
-					currentVoiceChatAudioSource.spatialBlend = 0f;
-				}
-				player.currentVoiceChatIngameSettings.set2D = true;
-				player.voicePlayerState.Volume = 1f;
-			}
-			else
-			{
-				if (currentVoiceChatAudioSource != null)
-				{
-					currentVoiceChatAudioSource.spatialBlend = 1f;
-				}
-				player.currentVoiceChatIngameSettings.set2D = false;
-				player.voicePlayerState.Volume = 0f;
-			}
+			IngamePlayerSettings.Instance.settings.pushToTalk = previousPushToTalk.Value;
 		}
+		previousPushToTalk = null;
 	}
 
 	private void SetNextTargetPlayer(int direction)
@@ -598,7 +559,6 @@ internal class ControlCenter : MonoBehaviour
 
 	public void StartOfRoundInitialization()
 	{
-		initialMicPushToTalkSetting = IngamePlayerSettings.Instance.settings.pushToTalk;
 		allIndoorEnemies = GetAllIndoorEnemiesAcrossAllMapsList();
 		allOutdoorEnemies = GetAllOutdoorEnemiesAcrossAllMapsList();
 		indoorEnemiesOfLevel = new List<ControllableEnemy>(from enemy in GetCurrentLevel().Enemies
@@ -652,29 +612,21 @@ internal class ControlCenter : MonoBehaviour
 	private void ResetToDefault()
 	{
 		settings.Reset();
-		StartOfRound.Instance.audioListener = GetHostPlayer().activeAudioListener;
-		GetHostPlayer().isTypingChat = false;
-		currentMode = Mode.HOST;
+		if (currentMode != Mode.HOST)
+		{
+			EnableHostPlayer(enable: true);
+			currentMode = Mode.HOST;
+		}
 		if (ghost != null)
 		{
+			ghost.SetActive(false);
 			UnityEngine.Object.Destroy(ghost);
 			ghost = null;
 		}
-		if (currentControlledEnemy != null)
-		{
-			currentControlledEnemy.DestroyAndCleanUp();
-		}
-		currentControlledEnemy = null;
-		crossAreaControl = false;
+		RemoveController();
 		enemyCatalog = EnemyCatalog.Auto;
 		RefreshEnemyPage(0);
-		EnableHostPlayer(enable: true);
 		ControlCompanyRemakePlugin.Instance.logger.LogMessage("Reset to default.");
-	}
-
-	public bool IsListeningFromHost()
-	{
-		return InputKeys.HOST_LISTEN_KEY.isPressed;
 	}
 
 	public PlayerControllerB GetHostPlayer()
@@ -1089,20 +1041,5 @@ internal class ControlCenter : MonoBehaviour
 			EnemySpawnLocationOverride = ((gameObject != null) ? gameObject.transform.position : depositItemsDesk.transform.position),
 			CreateAndAttachEnemyControllerFunc = (GameObject enemyGameObject, GameObject enemyController) => enemyController.AddComponent<CompanyMonsterController>()
 		};
-	}
-
-	private DissonanceComms GetMic()
-	{
-		return StartOfRound.Instance.voiceChatModule;
-	}
-
-	private void ForceMicPushToTalk()
-	{
-		IngamePlayerSettings.Instance.settings.pushToTalk = true;
-	}
-
-	private void ResetMicPushToTalk()
-	{
-		IngamePlayerSettings.Instance.settings.pushToTalk = initialMicPushToTalkSetting;
 	}
 }

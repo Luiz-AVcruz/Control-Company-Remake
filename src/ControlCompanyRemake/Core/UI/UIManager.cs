@@ -116,8 +116,8 @@ internal class UIManager : MonoBehaviour
 		var rows = new List<(string, string)>();
 		if (!controller.IsAIControlled)
 		{
-			AddSkill(rows, InputKeys.ENEMY_PRIMARY_SKILL_BUTTON.shortDisplayName, controller.GetPrimarySkillName());
-			AddSkill(rows, InputKeys.ENEMY_SECONDARY_SKILL_BUTTON.shortDisplayName, controller.GetSecondarySkillName());
+			AddSkill(rows, InputKeys.ENEMY_PRIMARY_SKILL_BUTTON?.shortDisplayName, controller.GetPrimarySkillName());
+			AddSkill(rows, InputKeys.ENEMY_SECONDARY_SKILL_BUTTON?.shortDisplayName, controller.GetSecondarySkillName());
 		}
 		if (crossArea)
 		{

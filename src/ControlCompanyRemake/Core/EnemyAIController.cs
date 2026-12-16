@@ -113,7 +113,7 @@ internal class EnemyAIController : EnemyController
 
 	public override bool CanControlEnemy()
 	{
-		return !enemyAI.isEnemyDead;
+		return enemyAI != null && !enemyAI.isEnemyDead;
 	}
 
 	protected override void Move()
@@ -170,7 +170,7 @@ internal class EnemyAIController : EnemyController
 
 	protected override bool ShouldDestroyEnemyGameObjectOnCleanUp()
 	{
-		return !enemyAI.isEnemyDead;
+		return enemyAI != null && !enemyAI.isEnemyDead;
 	}
 
 	public override string GetSecondarySkillName()

@@ -12,7 +12,7 @@ internal class StartOfRoundPatch
 	[HarmonyPrefix]
 	private static void ShipHasLeftPrefix()
 	{
-		if (ControlCenter.Instance != null)
+		if (ControlCenter.Instance != null && RoundManager.Instance != null && RoundManager.Instance.IsHost)
 		{
 			ControlCenter.Instance.EndOfRoundCleanUp();
 		}
@@ -22,7 +22,7 @@ internal class StartOfRoundPatch
 	[HarmonyPostfix]
 	private static void StartGamePostfix()
 	{
-		if (ControlCenter.Instance != null)
+		if (ControlCenter.Instance != null && RoundManager.Instance != null && RoundManager.Instance.IsHost)
 		{
 			ControlCenter.Instance.StartOfRoundInitialization();
 		}

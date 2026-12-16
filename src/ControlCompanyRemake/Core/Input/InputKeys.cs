@@ -32,11 +32,11 @@ public static class InputKeys
 
 	public static KeyControl ENEMY_TOGGLE_AI_KEY = Keyboard.current.f1Key;
 
-	public static ButtonControl ENEMY_PRIMARY_SKILL_BUTTON = Mouse.current.leftButton;
+	public static ButtonControl ENEMY_PRIMARY_SKILL_BUTTON => Mouse.current?.leftButton;
 
-	public static ButtonControl ENEMY_SECONDARY_SKILL_BUTTON = Mouse.current.rightButton;
+	public static ButtonControl ENEMY_SECONDARY_SKILL_BUTTON => Mouse.current?.rightButton;
 
-	public static KeyControl LOCK_ENEMY_ROTATION_KEY = Keyboard.current.rightAltKey;
+	public static KeyControl LOCK_ENEMY_ROTATION_KEY => Keyboard.current.rightAltKey;
 
 	public static KeyControl ENEMY_TOGGLE_LIGHT_KEY = Keyboard.current.lKey;
 

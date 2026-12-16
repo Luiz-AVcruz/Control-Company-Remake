@@ -77,7 +77,7 @@ internal class ConfigManager : MonoBehaviour
 	public static ConfigManager Instance;
 	private readonly List<Shortcut> shortcuts = new List<Shortcut>();
 	private ConfigEntry<bool> spawningBehaviour;
-	private bool loadedConfig;
+	private Keyboard boundKeyboard;
 
 	public IReadOnlyList<Shortcut> Shortcuts => shortcuts;
 	public bool ForcePushToTalkWhileInMonsterMode { get; private set; } = true;
@@ -93,7 +93,7 @@ internal class ConfigManager : MonoBehaviour
 
 	private void Update()
 	{
-		if (!loadedConfig && Keyboard.current != null)
+		if (Keyboard.current != null && Keyboard.current != boundKeyboard)
 		{
 			LoadPlayerConfig(reload: false);
 		}
@@ -119,7 +119,7 @@ internal class ConfigManager : MonoBehaviour
 		{
 			shortcut.Apply();
 		}
-		loadedConfig = true;
+		boundKeyboard = Keyboard.current;
 	}
 
 	private void ReadOptions(ConfigFile config)

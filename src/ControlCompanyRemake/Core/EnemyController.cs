@@ -1,4 +1,5 @@
 using System;
+using ControlCompanyRemake.Core.Input;
 using UnityEngine;
 
 namespace ControlCompanyRemake.Core;
@@ -26,62 +27,44 @@ internal class EnemyController : CustomPlayerController
 		return true;
 	}
 
-	public void SetLockEnemyRotation(bool lockEnemyRotationInput)
-	{
-		this.lockEnemyRotationInput = lockEnemyRotationInput;
-	}
+	private bool primaryHeld;
+	private bool secondaryHeld;
 
-	public void UsePrimarySkill()
+	public void UpdateSkills(bool allowInput)
 	{
-		CheckInitialized();
-		if (!isAIControlled)
+		if (isAIControlled || !CanControlEnemy())
 		{
+			return;
+		}
+		lockEnemyRotationInput = allowInput && InputKeys.LOCK_ENEMY_ROTATION_KEY.isPressed;
+		var primary = InputKeys.ENEMY_PRIMARY_SKILL_BUTTON;
+		var secondary = InputKeys.ENEMY_SECONDARY_SKILL_BUTTON;
+		if (allowInput && primary?.wasPressedThisFrame == true)
+		{
+			primaryHeld = true;
 			UsePrimarySkillAction();
 		}
-	}
-
-	protected virtual void UsePrimarySkillAction()
-	{
-	}
-
-	public void ReleasePrimarySkill()
-	{
-		CheckInitialized();
-		if (!isAIControlled)
+		if (primaryHeld && (!allowInput || primary?.isPressed != true))
 		{
+			primaryHeld = false;
 			ReleasePrimarySkillAction();
 		}
-	}
-
-	protected virtual void ReleasePrimarySkillAction()
-	{
-	}
-
-	public void UseSecondarySkill()
-	{
-		CheckInitialized();
-		if (!isAIControlled)
+		if (allowInput && secondary?.wasPressedThisFrame == true)
 		{
+			secondaryHeld = true;
 			UseSecondarySkillAction();
 		}
-	}
-
-	protected virtual void UseSecondarySkillAction()
-	{
-	}
-
-	public void ReleaseSecondarySkill()
-	{
-		CheckInitialized();
-		if (!isAIControlled)
+		if (secondaryHeld && (!allowInput || secondary?.isPressed != true))
 		{
+			secondaryHeld = false;
 			ReleaseSecondarySkillAction();
 		}
 	}
 
-	protected virtual void ReleaseSecondarySkillAction()
-	{
-	}
+	protected virtual void UsePrimarySkillAction() { }
+	protected virtual void ReleasePrimarySkillAction() { }
+	protected virtual void UseSecondarySkillAction() { }
+	protected virtual void ReleaseSecondarySkillAction() { }
 
 	protected virtual void EnableAIControl(bool enabled)
 	{
@@ -109,8 +92,8 @@ internal class EnemyController : CustomPlayerController
 	public virtual void ToggleAIControl()
 	{
 		CheckInitialized();
-		isAIControlled = !isAIControlled;
-		EnableAIControl(isAIControlled);
+		UpdateSkills(allowInput: false);
+		EnableAIControl(!isAIControlled);
 	}
 
 	public virtual void DestroyAndCleanUp()
