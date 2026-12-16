@@ -37,6 +37,10 @@ internal class MaskedPlayerEnemyController : EnemyAIController
 				timeSinceLastEntranceDoorUse = 0f;
 			}
 		}
+		if (ControlCenter.LocalInputBlocked || IsAIControlled)
+		{
+			return;
+		}
 		if (playerActions.Movement.Interact.WasPressedThisFrame())
 		{
 			ScanNearbyAndOpenMainEntranceDoor();

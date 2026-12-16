@@ -57,6 +57,8 @@ internal class CustomPlayerController : MonoBehaviour
 
 	private float currentYVelocity;
 
+	private float cameraPitch;
+
 	private List<Collider> collidersToIgnore = new List<Collider>();
 
 	public float RunSpeed
@@ -234,7 +236,8 @@ internal class CustomPlayerController : MonoBehaviour
 			vector.y *= -1f;
 		}
 		base.transform.Rotate(new Vector3(0f, vector.x, 0f));
-		cameraGameObjectParent.transform.Rotate(new Vector3(0f - vector.y, 0f, 0f));
+		cameraPitch = Mathf.Clamp(cameraPitch - vector.y, -80f, 80f);
+		cameraGameObjectParent.transform.localRotation = Quaternion.Euler(cameraPitch, 0f, 0f);
 	}
 
 	private Light InitializeLight(GameObject lightParent)
