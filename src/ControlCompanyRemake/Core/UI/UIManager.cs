@@ -81,7 +81,7 @@ internal class UIManager : MonoBehaviour
 		Message("Monster controls are available to the host.");
 	}
 
-	public void RenderHost(PlayerControllerB target, bool extended)
+	public void RenderHost(PlayerControllerB target, bool extended, bool alive)
 	{
 		Header("PLAYER", target == null ? "NO TARGET" : target.isInsideFactory ? "INTERIOR" : "EXTERIOR");
 		if (target != null)
@@ -94,9 +94,9 @@ internal class UIManager : MonoBehaviour
 			Message("Waiting for a living player");
 			Command(CatalogToggle(extended));
 		}
-		if (extended)
+		if (extended && alive)
 		{
-			Pair((InputKeys.HOST_GIVE_CREDITS_KEY.displayName, "+100 credits"),
+			Pair((InputKeys.HOST_TELEPORT_TO_SHIP_KEY.displayName, "Back to ship"),
 				(InputKeys.HOST_TELEPORT_TO_ENTRANCE_KEY.displayName, "Teleport inside"));
 		}
 		Footer();

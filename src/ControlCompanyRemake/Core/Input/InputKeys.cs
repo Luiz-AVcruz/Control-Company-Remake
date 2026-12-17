@@ -22,7 +22,7 @@ public static class InputKeys
 
 	public static KeyControl HOST_GHOST_MODE_KEY = Keyboard.current.f1Key;
 
-	public static KeyControl HOST_GIVE_CREDITS_KEY = Keyboard.current.digit8Key;
+	public static KeyControl HOST_TELEPORT_TO_SHIP_KEY = Keyboard.current.digit8Key;
 
 	public static KeyControl HOST_TELEPORT_TO_ENTRANCE_KEY = Keyboard.current.digit9Key;
 

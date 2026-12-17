@@ -238,24 +238,21 @@ internal class ControlCenter : MonoBehaviour
 			{
 				SetNextTargetPlayer(1);
 			}
-			if (!isExtendedModeEnabled)
+			if (!isExtendedModeEnabled || currentMode != Mode.HOST || GetHostPlayer().isPlayerDead)
 			{
 				break;
 			}
 			if (InputKeys.HOST_TELEPORT_TO_ENTRANCE_KEY.wasPressedThisFrame)
 			{
-				if (!GetHostPlayer().isPlayerDead)
+				EntranceTeleport mainEntrance = GetMainEntrance(getMainEntranceThatIsOutside: true);
+				if (mainEntrance != null)
 				{
-					EntranceTeleport mainEntrance = GetMainEntrance(getMainEntranceThatIsOutside: true);
-					if (mainEntrance != null)
-					{
-						mainEntrance.TeleportPlayer();
-					}
+					mainEntrance.TeleportPlayer();
 				}
 			}
-			else if (InputKeys.HOST_GIVE_CREDITS_KEY.wasPressedThisFrame)
+			else if (InputKeys.HOST_TELEPORT_TO_SHIP_KEY.wasPressedThisFrame)
 			{
-				UnityEngine.Object.FindObjectOfType<Terminal>().groupCredits += 100;
+				TeleportToShip(GetHostPlayer());
 			}
 			break;
 		case Mode.GHOST:
@@ -360,6 +357,42 @@ internal class ControlCenter : MonoBehaviour
 		StartOfRound.Instance.audioListener = audioListener;
 	}
 
+	private static void TeleportToShip(PlayerControllerB host)
+	{
+		StartOfRound round = StartOfRound.Instance;
+		int id = (int)host.playerClientId;
+		if (round.playerSpawnPositions == null || id < 0 || id >= round.playerSpawnPositions.Length || round.playerSpawnPositions[id] == null)
+		{
+			HUDManager.Instance.DisplayTip("Teleport to ship", "Ship spawn point unavailable.");
+			return;
+		}
+
+		Vector3 position = (Vector3)(round.Call("GetPlayerSpawnPosition", id, false) ?? round.playerSpawnPositions[id].position);
+		host.isInElevator = true;
+		host.isInHangarShipRoom = true;
+		host.isInsideFactory = false;
+		host.velocityLastFrame = Vector3.zero;
+		host.TeleportPlayer(position);
+		round.SwitchIsInsideFactoryRpc(id, false);
+		foreach (var item in host.ItemSlots)
+		{
+			if (item != null)
+			{
+				item.isInFactory = false;
+			}
+		}
+		if (host.ItemOnlySlot != null)
+		{
+			host.ItemOnlySlot.isInFactory = false;
+		}
+		TimeOfDay.Instance.SetInsideLightingDimness(false, true);
+		var presets = UnityEngine.Object.FindObjectOfType<AudioReverbPresets>();
+		if (presets != null && presets.audioPresets.Length > 3)
+		{
+			presets.audioPresets[3].ChangeAudioReverbForPlayer(host);
+		}
+	}
+
 	private EntranceTeleport GetMainEntrance(bool getMainEntranceThatIsOutside)
 	{
 		EntranceTeleport[] array = UnityEngine.Object.FindObjectsOfType<EntranceTeleport>(includeInactive: false);
@@ -428,7 +461,7 @@ internal class ControlCenter : MonoBehaviour
 				}
 				break;
 			case Mode.HOST:
-				ui.RenderHost(currentTarget, isExtendedModeEnabled);
+				ui.RenderHost(currentTarget, isExtendedModeEnabled, !host.isPlayerDead);
 				break;
 			case Mode.GHOST:
 				if (scrapSpawnMode)

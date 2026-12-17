@@ -155,7 +155,7 @@ internal class ConfigManager : MonoBehaviour
 		Bind(common, "listen_from_player", "alt", "Listen from host", controlled, Key.LeftAlt, key => InputKeys.HOST_LISTEN_KEY = key);
 		Bind(player, "ghost_mode_key", "f1", "Enter ghost mode", BindingMode.Player, Key.F1, key => InputKeys.HOST_GHOST_MODE_KEY = key);
 		Bind(player, "extended_teleport_to_entrance_key", "9", "Teleport to entrance", BindingMode.Player, Key.Digit9, key => InputKeys.HOST_TELEPORT_TO_ENTRANCE_KEY = key);
-		Bind(player, "extended_give_credits_key", "8", "Add credits", BindingMode.Player, Key.Digit8, key => InputKeys.HOST_GIVE_CREDITS_KEY = key);
+		Bind(player, "extended_teleport_to_ship_key", "8", "Teleport to ship", BindingMode.Player, Key.Digit8, key => InputKeys.HOST_TELEPORT_TO_SHIP_KEY = key);
 		Bind(ghost, "jump", "space", "Jump", controlled, Key.Space, key => InputKeys.CONTROLLER_JUMP_KEY = key);
 		Bind(ghost, "catalog_cycle_key", "key:PageUp", "Change enemy catalog", BindingMode.Ghost, Key.PageUp, key => InputKeys.CATALOG_KEY = key);
 		InputKeys.GHOST_SPAWN_ENEMY_KEYS.Clear();
