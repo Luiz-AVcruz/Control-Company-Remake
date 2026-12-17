@@ -523,6 +523,8 @@ internal class ControlCenter : MonoBehaviour
 		feedback = null;
 	}
 
+	internal const string NativeAreaOnly = "Native area only";
+
 	private string GetSpawnRestriction(ControllableEnemy enemy)
 	{
 		if (!IsCrossAreaCatalog)
@@ -532,7 +534,7 @@ internal class ControlCenter : MonoBehaviour
 		Type type = enemy.AIType;
 		if (!(isGhostIndoors ? type == typeof(MouthDogAI) : type == typeof(CrawlerAI)))
 		{
-			return "Native area only";
+			return NativeAreaOnly;
 		}
 		return ConfigManager.Instance.CrossAreaPreview ? null : "Cross-area test only";
 	}
