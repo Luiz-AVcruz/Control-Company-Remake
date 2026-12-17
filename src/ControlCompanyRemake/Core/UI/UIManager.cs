@@ -103,7 +103,7 @@ internal class UIManager : MonoBehaviour
 	}
 
 	public void RenderGhost(string catalog, bool indoors, int page, int pages, IReadOnlyList<ControllableEnemy> enemies,
-		string feedback, PlayerControllerB host, Func<ControllableEnemy, string> unavailable, bool extended)
+		string feedback, PlayerControllerB host, bool extended)
 	{
 		string navigation = pages > 1 ? $"{PageKeys()}    PAGE  {page} / {pages}" : "ENEMY CATALOG";
 		bool separateKeys = Measure(navigation, status) > Width - 148 - Inset;
@@ -113,41 +113,17 @@ internal class UIManager : MonoBehaviour
 		{
 			Message("No enemies in this catalog");
 		}
-		bool restricted = false;
-		(string key, string label) pending = default;
-		for (int i = 0; i < enemies.Count; i++)
+		(string, string) Slot(int i) => (InputKeys.GHOST_SPAWN_ENEMY_KEYS[i].displayName, enemies[i].EnemyName);
+		for (int i = 0; i < enemies.Count; i += 2)
 		{
-			ControllableEnemy enemy = enemies[i];
-			string reason = unavailable(enemy);
-			if (reason != null && reason != ControlCenter.NativeAreaOnly)
+			if (i + 1 < enemies.Count)
 			{
-				if (pending.label != null)
-				{
-					Command(pending);
-					pending = default;
-				}
-				Heading(enemy.EnemyName, reason, detail);
-				continue;
-			}
-			restricted |= reason != null;
-			string key = reason == null ? InputKeys.GHOST_SPAWN_ENEMY_KEYS[i].displayName : null;
-			if (pending.label == null)
-			{
-				pending = (key, enemy.EnemyName);
+				Pair(Slot(i), Slot(i + 1));
 			}
 			else
 			{
-				Pair(pending, (key, enemy.EnemyName));
-				pending = default;
+				Command(Slot(i));
 			}
-		}
-		if (pending.label != null)
-		{
-			Command(pending);
-		}
-		if (restricted)
-		{
-			Message("—  " + ControlCenter.NativeAreaOnly);
 		}
 		Divider();
 		if (separateKeys)
@@ -289,19 +265,12 @@ internal class UIManager : MonoBehaviour
 	{
 		float size = KeyWidth(command.key);
 		var key = new Rect(x, y + 3, size, Row - 6);
-		if (command.key != null)
-		{
-			Fill(key, KeyBackground);
-		}
-		else
-		{
-			style = detail;
-		}
-		GUI.Label(key, command.key ?? "—", style == detail ? mutedKey : keyStyle);
+		Fill(key, KeyBackground);
+		GUI.Label(key, command.key, style == detail ? mutedKey : keyStyle);
 		GUI.Label(new Rect(x + size + 8, y, width - size - 8, Row), command.label, style);
 	}
 
-	private float KeyWidth(string key) => key == null ? 36 : Mathf.Max(36, Measure(key, keyStyle) + 12);
+	private float KeyWidth(string key) => Mathf.Max(36, Measure(key, keyStyle) + 12);
 
 	private float Measure(string value, GUIStyle style)
 	{

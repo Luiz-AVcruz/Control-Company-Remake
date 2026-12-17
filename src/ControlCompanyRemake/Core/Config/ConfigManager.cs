@@ -84,7 +84,6 @@ internal class ConfigManager : MonoBehaviour
 	public bool DisableModForSelf { get; private set; }
 	public bool UseEnemySpawningBehaviour => spawningBehaviour?.Value ?? false;
 	public bool DisableWhileUsingTerminal { get; private set; } = true;
-	public bool CrossAreaPreview { get; private set; }
 
 	private void Awake()
 	{
@@ -128,8 +127,6 @@ internal class ConfigManager : MonoBehaviour
 		DisableWhileUsingTerminal = config.Bind("General", "disable_while_using_terminal", true).Value;
 		DisableModForSelf = config.Bind("General", "disable_mod_for_self", false).Value;
 		ForcePushToTalkWhileInMonsterMode = config.Bind("General", "force_push_to_talk_in_monster_mode", true).Value;
-		CrossAreaPreview = config.Bind("General", "enable_cross_area_preview", false,
-			"Enable the Thumper and Eyeless Dog cross-area multiplayer test cases.").Value;
 	}
 
 	private void BindShortcuts(ConfigFile config)

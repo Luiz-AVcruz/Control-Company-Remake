@@ -8,8 +8,6 @@ internal class ControllableEnemy
 {
 	public GameObject EnemyPrefab { get; set; }
 
-	public Type AIType { get; set; }
-
 	public string EnemyName { get; set; }
 
 	public bool OverrideEnemyPrefab { get; set; }
@@ -17,8 +15,6 @@ internal class ControllableEnemy
 	public GameObject EnemyGameObject { get; set; }
 
 	public bool OverrideEnemySpawnLocation { get; set; }
-
-	public bool Allowlisted { get; set; }
 
 	public Vector3 EnemySpawnLocationOverride { get; set; }
 
@@ -35,7 +31,7 @@ internal class ControllableEnemy
 			}
 
 			EnemyAI enemyAI = prefab.GetComponentInChildren<EnemyAI>();
-			return enemyAI == null ? null : Create(enemyAI, prefab, enemyAI.GetEnemyName());
+			return enemyAI == null ? null : Create(prefab, enemyAI.GetEnemyName());
 		}
 		catch (Exception)
 		{
@@ -45,19 +41,16 @@ internal class ControllableEnemy
 
 	public static ControllableEnemy FromEnemyAI(EnemyAI enemyAI)
 	{
-		GameObject prefab = enemyAI.enemyType.enemyPrefab;
-		string enemyName = enemyAI == null ? enemyAI.enemyType.enemyName : enemyAI.GetEnemyName();
-		return Create(enemyAI, prefab, enemyName);
+		GameObject prefab = enemyAI?.enemyType?.enemyPrefab;
+		return prefab == null ? null : Create(prefab, enemyAI.GetEnemyName());
 	}
 
-	private static ControllableEnemy Create(EnemyAI enemyAI, GameObject prefab, string enemyName)
+	private static ControllableEnemy Create(GameObject prefab, string enemyName)
 	{
 		return new ControllableEnemy
 		{
 			EnemyName = enemyName,
-			AIType = enemyAI.GetType(),
 			EnemyPrefab = prefab,
-			Allowlisted = enemyAI.IsEnemyAllowlisted(),
 			CreateAndAttachEnemyControllerFunc = AttachController
 		};
 	}

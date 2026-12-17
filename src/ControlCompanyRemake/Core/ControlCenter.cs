@@ -470,7 +470,7 @@ internal class ControlCenter : MonoBehaviour
 					break;
 				}
 				ui.RenderGhost(enemyCatalog.ToString(), isGhostIndoors, currentSpawnEnemiesPage + 1, spawnPageCount,
-					currentSpawnableEnemyList, Feedback, host, GetSpawnRestriction, isExtendedModeEnabled);
+					currentSpawnableEnemyList, Feedback, host, isExtendedModeEnabled);
 				break;
 		}
 	}
@@ -554,22 +554,6 @@ internal class ControlCenter : MonoBehaviour
 		currentSpawnEnemiesPage = spawnPageCount == 0 ? 0 : (page % spawnPageCount + spawnPageCount) % spawnPageCount;
 		currentSpawnableEnemyList = enemies.Skip(currentSpawnEnemiesPage * spawnEnemiesPageSize).Take(spawnEnemiesPageSize).ToList();
 		feedback = null;
-	}
-
-	internal const string NativeAreaOnly = "Native area only";
-
-	private string GetSpawnRestriction(ControllableEnemy enemy)
-	{
-		if (!IsCrossAreaCatalog)
-		{
-			return null;
-		}
-		Type type = enemy.AIType;
-		if (!(isGhostIndoors ? type == typeof(MouthDogAI) : type == typeof(CrawlerAI)))
-		{
-			return NativeAreaOnly;
-		}
-		return ConfigManager.Instance.CrossAreaPreview ? null : "Cross-area test only";
 	}
 
 	public List<SpawnableEnemyWithRarity> GetDaytimeEnemies()
@@ -711,31 +695,13 @@ internal class ControlCenter : MonoBehaviour
 		return currentSpawnableEnemyList;
 	}
 
-	public List<ControllableEnemy> GetSpawnableEnemies(bool isIndoor)
+	private List<ControllableEnemy> GetSpawnableEnemies(bool indoors)
 	{
-		List<ControllableEnemy> list = ((!isIndoor) ? GetSpawnableOutdoorEnemies() : GetSpawnableIndoorEnemies());
-		if (list == null || list.Count == 0)
+		if (isExtendedModeEnabled)
 		{
-			list = new List<ControllableEnemy>();
+			return indoors ? allIndoorEnemies : allOutdoorEnemies;
 		}
-		return list;
-	}
-
-	public List<ControllableEnemy> GetSpawnableIndoorEnemies()
-	{
-		return isExtendedModeEnabled ? GetIndoorEnemyList() : GetAllowListedIndoorEnemies();
-	}
-
-	public List<ControllableEnemy> GetAllowListedIndoorEnemies()
-	{
-		return (from enemy in GetIndoorEnemyList()
-			where enemy.Allowlisted
-			select enemy).ToList();
-	}
-
-	public List<ControllableEnemy> GetIndoorEnemyList()
-	{
-		return isExtendedModeEnabled ? allIndoorEnemies : indoorEnemiesOfLevel;
+		return indoors ? indoorEnemiesOfLevel : outdoorEnemiesOfLevel;
 	}
 
 	public List<ControllableEnemy> GetAllIndoorEnemiesAcrossAllMapsList()
@@ -763,23 +729,6 @@ internal class ControlCenter : MonoBehaviour
 			}
 		}
 		return list;
-	}
-
-	public List<ControllableEnemy> GetSpawnableOutdoorEnemies()
-	{
-		return isExtendedModeEnabled ? GetOutdoorEnemyList() : GetAllowListedOutdoorEnemies();
-	}
-
-	public List<ControllableEnemy> GetAllowListedOutdoorEnemies()
-	{
-		return (from enemy in GetOutdoorEnemyList()
-			where enemy.Allowlisted
-			select enemy).ToList();
-	}
-
-	public List<ControllableEnemy> GetOutdoorEnemyList()
-	{
-		return isExtendedModeEnabled ? allOutdoorEnemies : outdoorEnemiesOfLevel;
 	}
 
 	public List<ControllableEnemy> GetAllOutdoorEnemiesAcrossAllMapsList()
@@ -853,14 +802,7 @@ internal class ControlCenter : MonoBehaviour
 
 	private void TrySpawnSelectedEnemy(ControllableEnemy enemy)
 	{
-		string restriction = GetSpawnRestriction(enemy);
-		if (restriction != null)
-		{
-			ShowFeedback($"{enemy.EnemyName}: {restriction}");
-			return;
-		}
-
-		bool crossArea = IsCrossAreaCatalog;
+		bool crossArea = IsCrossAreaCatalog && !enemy.OverrideEnemyPrefab;
 		Vector3 position = ghost.transform.position;
 		Quaternion rotation = ghost.transform.rotation;
 		if (crossArea)
@@ -943,8 +885,9 @@ internal class ControlCenter : MonoBehaviour
 				if (crossArea)
 				{
 					EnemyAI ai = enemyObject.GetComponentInChildren<EnemyAI>();
-					ai.SetEnemyOutside(!isGhostIndoors);
-					if (!ai.agent.isOnNavMesh)
+					// EnemyAI.Start has not populated its agent reference yet.
+					ai.isOutside = !isGhostIndoors;
+					if (!enemyObject.GetComponentInChildren<NavMeshAgent>().isOnNavMesh)
 					{
 						throw new InvalidOperationException("Enemy does not have navigable ground at the spawn point.");
 					}
@@ -1049,7 +992,6 @@ internal class ControlCenter : MonoBehaviour
 			EnemyName = "Company Monster",
 			OverrideEnemyPrefab = true,
 			EnemyGameObject = depositItemsDesk.gameObject,
-			Allowlisted = true,
 			OverrideEnemySpawnLocation = true,
 			EnemySpawnLocationOverride = ((gameObject != null) ? gameObject.transform.position : depositItemsDesk.transform.position),
 			CreateAndAttachEnemyControllerFunc = (GameObject enemyGameObject, GameObject enemyController) => enemyController.AddComponent<CompanyMonsterController>()

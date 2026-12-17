@@ -18,6 +18,7 @@ Host a game and land on a moon. The HUD shows the shortcuts for your current mod
 | --- | --- | --- |
 | Player | F1 | Enter Ghost mode near the selected player. |
 | Player | O / P | Select the previous or next player. |
+| Player, extended | 8 / 9 | Return to the ship with your items / teleport inside the main entrance. |
 | Ghost | F1–F12 | Spawn and control the enemy listed next to that key. |
 | Ghost | O / P | Change enemy page. |
 | Ghost | Page Up | Cycle through Auto, Interior, and Exterior. |
@@ -35,6 +36,8 @@ Host a game and land on a moon. The HUD shows the shortcuts for your current mod
 | Any | U | Show or hide the HUD. |
 
 Movement and sprint use your Lethal Company bindings. In Ghost mode, **Auto** follows your current area. **Interior** and **Exterior** choose which enemies to list. The HUD shows the actual spawn area.
+
+Press **0** to browse enemies from every moon. Both catalogs work indoors and outdoors without enabling individual enemies. Cross-area spawns need navigable ground near the ghost and stay under manual control. Press **Esc** to remove them. Some enemies still depend on native terrain, nests or other game logic. The Company Monster remains at its desk.
 
 To keep a supported monster in the round, press **F1** in Monster mode to hand control to the AI, then **Shift+Esc**. If the handoff is unavailable, the HUD explains why. Returning to Ghost mode keeps your catalog page.
 
