@@ -91,6 +91,8 @@ internal class ControlCenter : MonoBehaviour
 	public Vector3? ViewPosition => currentMode == Mode.GHOST && ghost != null ? ghost.transform.position
 		: currentMode == Mode.ENEMY && currentControlledEnemy != null ? currentControlledEnemy.transform.position : null;
 
+	public bool IsCrossAreaControl => crossAreaControl;
+
 	public EnemyController CurrentControlledEnemy => currentControlledEnemy;
 
 	public bool IsGhostIndoors

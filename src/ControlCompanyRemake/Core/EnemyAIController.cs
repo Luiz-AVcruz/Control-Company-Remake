@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ControlCompanyRemake.Core.Config;
 using ControlCompanyRemake.Core.Extentions;
+using GameNetcodeStuff;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -21,6 +22,8 @@ internal class EnemyAIController : EnemyController
 	private Vector3 enemyPositionOffset = Vector3.zero;
 
 	private bool useLerpRotation = false;
+
+	private float nextGuestHit;
 
 	public EnemyAI EnemyAI => enemyAI;
 
@@ -81,6 +84,7 @@ internal class EnemyAIController : EnemyController
 			{
 				enemyGameObject.transform.position = base.transform.position + enemyPositionOffset;
 			}
+			HitGuestsOutsideNativeArea();
 			if (controlEnemyRotation && !lockEnemyRotationInput && characterController.velocity.sqrMagnitude > 0.1f)
 			{
 				if (useLerpRotation)
@@ -91,6 +95,25 @@ internal class EnemyAIController : EnemyController
 				{
 					enemyGameObject.transform.rotation = base.transform.rotation;
 				}
+			}
+		}
+	}
+
+	private void HitGuestsOutsideNativeArea()
+	{
+		// Each guest's game ignores contact with monsters outside their native area, so the host applies the hit.
+		// Masked and Tulip Snakes work out their own area on every client.
+		if (!ControlCenter.Instance.IsCrossAreaControl || Time.time < nextGuestHit || enemyAI is MaskedPlayerEnemy or FlowerSnakeEnemy)
+		{
+			return;
+		}
+		Vector3 position = enemyGameObject.transform.position;
+		foreach (PlayerControllerB player in ControlCenter.Instance.GetAllPlayers())
+		{
+			if (!player.IsOwner && !player.isPlayerDead && Vector3.Distance(player.transform.position, position) < 1.6f)
+			{
+				nextGuestHit = Time.time + 0.65f;
+				player.DamagePlayerFromOtherClientServerRpc(40, (player.transform.position - position).normalized, 0);
 			}
 		}
 	}
