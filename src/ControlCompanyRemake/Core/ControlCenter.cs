@@ -884,9 +884,11 @@ internal class ControlCenter : MonoBehaviour
 				{
 					throw new InvalidOperationException("Missing enemy NetworkObject.");
 				}
+				EnemyAI ai = enemyObject.GetComponentInChildren<EnemyAI>();
+				// The game refunds this enemy's power when it dies or despawns, but this spawn never charged it.
+				ai.removedPowerLevel = true;
 				if (crossArea)
 				{
-					EnemyAI ai = enemyObject.GetComponentInChildren<EnemyAI>();
 					// EnemyAI.Start has not populated its agent reference yet.
 					ai.isOutside = !isGhostIndoors;
 					if (!enemyObject.GetComponentInChildren<NavMeshAgent>().isOnNavMesh)

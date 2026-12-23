@@ -56,8 +56,9 @@ internal class NutcrackerEnemyController : EnemyAIController
 
 	public override void DestroyAndCleanUp()
 	{
-		if (!nutcrackerEnemyAI.isEnemyDead)
+		if (!nutcrackerEnemyAI.isEnemyDead && nutcrackerEnemyAI.gun != null)
 		{
+			RoundManager.Instance.totalScrapValueInLevel -= nutcrackerEnemyAI.gun.scrapValue;
 			Object.Destroy(nutcrackerEnemyAI.gun.gameObject);
 		}
 		base.DestroyAndCleanUp();
