@@ -88,6 +88,9 @@ internal class ControlCenter : MonoBehaviour
 
 	public Mode CurrentMode => currentMode;
 
+	public Vector3? ViewPosition => currentMode == Mode.GHOST && ghost != null ? ghost.transform.position
+		: currentMode == Mode.ENEMY && currentControlledEnemy != null ? currentControlledEnemy.transform.position : null;
+
 	public EnemyController CurrentControlledEnemy => currentControlledEnemy;
 
 	public bool IsGhostIndoors
@@ -170,7 +173,9 @@ internal class ControlCenter : MonoBehaviour
 		}
 		if (currentMode != Mode.HOST)
 		{
-			AudioListener remote = currentMode == Mode.GHOST ? ghostController.AudioListener : currentControlledEnemy.AudioListener;
+			CustomPlayerController view = currentMode == Mode.GHOST ? ghostController : currentControlledEnemy;
+			UseCamera(view);
+			AudioListener remote = view.AudioListener;
 			bool listenHere = InputKeys.HOST_LISTEN_KEY.isPressed && !host.isPlayerDead;
 			remote.enabled = !listenHere;
 			host.activeAudioListener.enabled = listenHere;
@@ -482,9 +487,21 @@ internal class ControlCenter : MonoBehaviour
 		ghost.SetActive(true);
 		ghostController.AudioListener.enabled = true;
 		ghostController.EnableLight(isGhostIndoors);
+		UseCamera(ghostController);
 		ChangeAudioListener(ghostController.AudioListener);
 		RefreshEnemyPage(currentMode == Mode.ENEMY ? currentSpawnEnemiesPage : 0);
 		currentMode = Mode.GHOST;
+	}
+
+	private static void UseCamera(CustomPlayerController view)
+	{
+		// Enemy animators, foliage and weather effects follow the game's active camera.
+		StartOfRound round = StartOfRound.Instance;
+		if (round.activeCamera != view.Camera)
+		{
+			round.activeCamera.enabled = false;
+			round.SwitchCamera(view.Camera);
+		}
 	}
 
 	private void EnableHostPlayer(bool enable)
@@ -497,7 +514,8 @@ internal class ControlCenter : MonoBehaviour
 			hostPlayer.activeAudioListener.enabled = true;
 			hostPlayer.playerActions.Movement.PingScan.Enable();
 			ChangeAudioListener(hostPlayer.activeAudioListener);
-			StartOfRound.Instance.activeCamera.enabled = true;
+			StartOfRound round = StartOfRound.Instance;
+			round.SwitchCamera(hostPlayer.isPlayerDead ? round.spectateCamera : hostPlayer.gameplayCamera);
 			if (!hostPlayer.isPlayerDead)
 			{
 				// Damage taken in Ghost or Monster mode was kept off the HUD.
@@ -513,7 +531,6 @@ internal class ControlCenter : MonoBehaviour
 			}
 			hostPlayer.activeAudioListener.enabled = false;
 			hostPlayer.playerActions.Movement.PingScan.Disable();
-			StartOfRound.Instance.activeCamera.enabled = false;
 		}
 	}
 
@@ -858,6 +875,7 @@ internal class ControlCenter : MonoBehaviour
 		controlledEnemyName = enemy.EnemyName;
 		crossAreaControl = crossArea;
 		feedback = null;
+		UseCamera(controller);
 		ghost.SetActive(false);
 		currentMode = Mode.ENEMY;
 	}

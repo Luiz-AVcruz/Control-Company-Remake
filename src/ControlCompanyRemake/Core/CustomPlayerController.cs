@@ -109,6 +109,8 @@ internal class CustomPlayerController : MonoBehaviour
 		}
 	}
 
+	public Camera Camera => camera;
+
 	public bool IsInitialized
 	{
 		get

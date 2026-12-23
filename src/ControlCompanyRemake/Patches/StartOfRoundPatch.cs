@@ -28,6 +28,17 @@ internal class StartOfRoundPatch
 		}
 	}
 
+	[HarmonyPatch(typeof(StartOfRound), nameof(StartOfRound.UpdateOcclusionCuller))]
+	[HarmonyPostfix]
+	private static void ShowRoomsAroundControlledView(StartOfRound __instance)
+	{
+		// With the host outside, the game shows only the rooms around the radar target.
+		if (ControlCenter.Instance != null && ControlCenter.Instance.ViewPosition is Vector3 position)
+		{
+			__instance.SetOcclusionCullerToPosition(position);
+		}
+	}
+
 	[HarmonyPatch(typeof(StartOfRound), "Awake")]
 	[HarmonyPostfix]
 	private static void CreateControlCenter()
