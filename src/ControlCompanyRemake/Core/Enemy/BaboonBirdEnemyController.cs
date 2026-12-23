@@ -10,7 +10,10 @@ internal class BaboonBirdEnemyController : EnemyAIController
 
 	private float grabRange = 1.5f;
 
+	// The camp is shared by every hawk on the map.
 	private Vector3 originalBaboonCampPosition;
+
+	private bool campMoved;
 
 	public override void InitializeEnemyController(PlayerActions playerActions, GameObject enemyGameObject)
 	{
@@ -22,15 +25,32 @@ internal class BaboonBirdEnemyController : EnemyAIController
 	{
 		if (enabled)
 		{
-			BaboonBirdAI.baboonCampPosition = originalBaboonCampPosition;
+			RestoreCamp();
+			if (BaboonBirdAI.baboonCampPosition == Vector3.zero)
+			{
+				// No hawk had chosen a camp yet, and this one skipped that step while controlled.
+				BaboonBirdAI.baboonCampPosition = enemyGameObject.transform.position;
+			}
 		}
 		else
 		{
 			originalBaboonCampPosition = BaboonBirdAI.baboonCampPosition;
 			BaboonBirdAI.baboonCampPosition = new Vector3(1000f, 1000f, 1000f);
+			campMoved = true;
 		}
 		base.EnableAIControl(enabled);
 	}
+
+	private void RestoreCamp()
+	{
+		if (campMoved)
+		{
+			campMoved = false;
+			BaboonBirdAI.baboonCampPosition = originalBaboonCampPosition;
+		}
+	}
+
+	private void OnDestroy() => RestoreCamp();
 
 	protected override void UseSecondarySkillAction()
 	{

@@ -36,10 +36,10 @@ internal class CompanyMonsterController : EnemyController
 		base.LateUpdate();
 		if (base.IsInitialized && !canAttack)
 		{
-			attackCooldownTime += Time.deltaTime;
-			if (attackCooldownTime >= attackCooldownTimer)
+			attackCooldownTimer += Time.deltaTime;
+			if (attackCooldownTimer >= attackCooldownTime)
 			{
-				attackCooldownTime = 0f;
+				attackCooldownTimer = 0f;
 				canAttack = true;
 			}
 		}

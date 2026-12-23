@@ -41,8 +41,8 @@ internal class CentipedeEnemyController : EnemyAIController
 	{
 		if (!IsClingingToSomething())
 		{
+			// This also switches the state, but only when there is a ceiling to reach.
 			centipedeAI.Call("RaycastToCeiling");
-			SwitchAIState(1);
 		}
 	}
 

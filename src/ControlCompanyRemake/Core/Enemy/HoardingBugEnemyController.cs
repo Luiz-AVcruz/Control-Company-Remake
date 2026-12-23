@@ -98,20 +98,31 @@ internal class HoardingBugEnemyController : EnemyAIController
 		{
 			return;
 		}
-		Collider[] array = Physics.OverlapSphere(enemyGameObject.transform.position, grabRange);
-		for (int i = 0; i < array.Length; i++)
+		NetworkObject nearest = null;
+		float nearestDistance = float.PositiveInfinity;
+		foreach (Collider collider in Physics.OverlapSphere(enemyGameObject.transform.position, grabRange))
 		{
-			GrabbableObject componentInChildren = array[i].GetComponentInChildren<GrabbableObject>();
-			if (componentInChildren != null && hoarderBugAI.heldItem == null)
+			GrabbableObject item = collider.GetComponentInChildren<GrabbableObject>();
+			if (item == null || item.isHeld || item.isHeldByEnemy || item.isPocketed || item.deactivated || !item.grabbableToEnemies)
 			{
-				NetworkObject component = componentInChildren.GetComponent<NetworkObject>();
-				if (component != null)
-				{
-					hoarderBugAI.targetItem = componentInChildren;
-					hoarderBugAI.Call("GrabTargetItemIfClose");
-					break;
-				}
+				continue;
 			}
+			float distance = Vector3.Distance(item.transform.position, enemyGameObject.transform.position);
+			if (distance < nearestDistance && item.TryGetComponent(out NetworkObject networkObject))
+			{
+				nearestDistance = distance;
+				nearest = networkObject;
+			}
+		}
+		if (nearest != null)
+		{
+			// Same steps as GrabTargetItemIfClose, which only reaches 0.75 m.
+			hoarderBugAI.SwitchToBehaviourStateOnLocalClient(1);
+			// Without this the AI picks the closest node as its nest and drops the item there right away.
+			hoarderBugAI.SetFieldValue("inReturnToNestMode", true);
+			hoarderBugAI.Call("GrabItem", nearest);
+			hoarderBugAI.SetFieldValue("sendingGrabOrDropRPC", true);
+			hoarderBugAI.GrabItemServerRpc(nearest);
 		}
 	}
 

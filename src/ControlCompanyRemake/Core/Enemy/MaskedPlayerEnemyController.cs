@@ -1,5 +1,6 @@
 using ControlCompanyRemake.Core.Extentions;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace ControlCompanyRemake.Core.Enemy;
 
@@ -41,11 +42,11 @@ internal class MaskedPlayerEnemyController : EnemyAIController
 		{
 			return;
 		}
-		if (playerActions.Movement.Interact.WasPressedThisFrame())
+		if (InputSystem.actions.FindAction("Interact").WasPressedThisFrame())
 		{
 			ScanNearbyAndOpenMainEntranceDoor();
 		}
-		else if (playerActions.Movement.Crouch.WasPressedThisFrame())
+		else if (InputSystem.actions.FindAction("Crouch").WasPressedThisFrame())
 		{
 			Crouch(!fieldValue2);
 		}

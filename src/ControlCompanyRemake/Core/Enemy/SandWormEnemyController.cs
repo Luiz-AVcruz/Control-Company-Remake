@@ -24,20 +24,27 @@ internal class SandWormEnemyController : EnemyAIController
 
 	protected override void LateUpdate()
 	{
-		base.LateUpdate();
-		controlEnemyRotation = !IsEmerged() && !usedEmerge;
-		if (IsEmerged())
+		bool surfaced = usedEmerge && !IsEmerged();
+		usedEmerge = IsEmerged();
+		if (surfaced)
 		{
-			usedEmerge = true;
+			// The attack ends at another spot, so follow the worm there.
+			characterController.enabled = false;
+			base.transform.position = enemyGameObject.transform.position;
+			characterController.enabled = true;
 		}
+		controlEnemyMovement = !usedEmerge;
+		controlEnemyRotation = !usedEmerge;
+		base.LateUpdate();
 	}
 
 	protected override void UseSecondarySkillAction()
 	{
 		if (!IsEmerged() && !usedEmerge)
 		{
-			usedEmerge = true;
+			// The game cancels the attack when it finds no clear path over natural ground.
 			sandWormAI.StartEmergeAnimation();
+			usedEmerge = IsEmerged();
 		}
 	}
 

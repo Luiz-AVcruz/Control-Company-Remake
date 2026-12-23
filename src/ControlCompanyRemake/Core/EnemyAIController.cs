@@ -126,6 +126,8 @@ internal class EnemyAIController : EnemyController
 		}
 	}
 
+	private bool HasAIState(int stateIndex) => enemyAI.enemyBehaviourStates != null && stateIndex < enemyAI.enemyBehaviourStates.Length;
+
 	public void SwitchAIState(int stateIndex)
 	{
 		CheckInitialized();
@@ -177,12 +179,15 @@ internal class EnemyAIController : EnemyController
 
 	public override string GetSecondarySkillName()
 	{
-		return "Secondary Skill";
+		return HasAIState(1) ? "Switch stance" : "";
 	}
 
 	protected override void UseSecondarySkillAction()
 	{
-		enemyAI.SwitchToBehaviourState(1);
+		if (HasAIState(1))
+		{
+			enemyAI.SwitchToBehaviourState(1);
+		}
 	}
 
 	protected override void EnableAIControl(bool enabled)
