@@ -260,8 +260,8 @@ internal class ControlCenter : MonoBehaviour
 			if (InputKeys.EXIT_KEY.wasPressedThisFrame)
 			{
 				ghost.SetActive(false);
-				EnableHostPlayer(enable: true);
 				currentMode = Mode.HOST;
+				EnableHostPlayer(enable: true);
 				break;
 			}
 			if (InputKeys.CATALOG_KEY.wasPressedThisFrame)
@@ -498,6 +498,11 @@ internal class ControlCenter : MonoBehaviour
 			hostPlayer.playerActions.Movement.PingScan.Enable();
 			ChangeAudioListener(hostPlayer.activeAudioListener);
 			StartOfRound.Instance.activeCamera.enabled = true;
+			if (!hostPlayer.isPlayerDead)
+			{
+				// Damage taken in Ghost or Monster mode was kept off the HUD.
+				HUDManager.Instance.UpdateHealthUI(hostPlayer.health, hurtPlayer: false);
+			}
 		}
 		else
 		{
@@ -620,8 +625,8 @@ internal class ControlCenter : MonoBehaviour
 		settings.Reset();
 		if (currentMode != Mode.HOST)
 		{
-			EnableHostPlayer(enable: true);
 			currentMode = Mode.HOST;
+			EnableHostPlayer(enable: true);
 		}
 		if (ghost != null)
 		{
