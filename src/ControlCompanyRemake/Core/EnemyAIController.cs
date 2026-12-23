@@ -58,7 +58,15 @@ internal class EnemyAIController : EnemyController
 
 	protected override void LateUpdate()
 	{
-		if (!isInitialized || ControlCenter.LocalInputBlocked)
+		if (!isInitialized)
+		{
+			return;
+		}
+		if (isAIControlled && enemyGameObject != null)
+		{
+			base.transform.position = enemyGameObject.transform.position;
+		}
+		if (ControlCenter.LocalInputBlocked)
 		{
 			return;
 		}
@@ -84,10 +92,6 @@ internal class EnemyAIController : EnemyController
 					enemyGameObject.transform.rotation = base.transform.rotation;
 				}
 			}
-		}
-		else
-		{
-			base.transform.position = enemyGameObject.transform.position;
 		}
 	}
 
