@@ -40,6 +40,7 @@ internal class ControlCenter : MonoBehaviour
 	private string Feedback => Time.unscaledTime < feedbackUntil ? feedback : null;
 	private string controlledEnemyName;
 	private bool crossAreaControl;
+	private System.Random spawnPointRandom = new System.Random();
 
 	private CustomPlayerController ghostController;
 
@@ -600,6 +601,7 @@ internal class ControlCenter : MonoBehaviour
 		allIndoorEnemies = allIndoorEnemies.DedupeBy((ControllableEnemy enemy) => enemy.EnemyName).ToList();
 		allOutdoorEnemies = allOutdoorEnemies.DedupeBy((ControllableEnemy enemy) => enemy.EnemyName).ToList();
 		gameStartedTime = 0f;
+		spawnPointRandom = new System.Random(StartOfRound.Instance.randomMapSeed + 888);
 		currentTarget = GetHostPlayer();
 		ResetToDefault();
 		inRoundEndPhase = false;
@@ -818,7 +820,7 @@ internal class ControlCenter : MonoBehaviour
 		}
 		else if (!enemy.OverrideEnemySpawnLocation && ConfigManager.Instance.UseEnemySpawningBehaviour)
 		{
-			System.Random random = new System.Random(StartOfRound.Instance.randomMapSeed + 888);
+			System.Random random = spawnPointRandom;
 			if (isGhostIndoors)
 			{
 				RoundManager.Instance.RefreshEnemyVents();
