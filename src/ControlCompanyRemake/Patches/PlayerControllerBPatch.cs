@@ -17,4 +17,17 @@ internal class PlayerControllerBPatch
 		}
 		return true;
 	}
+
+	[HarmonyPatch("CanUseItem")]
+	[HarmonyPrefix]
+	private static bool CanUseItemPrefix(ref bool __result)
+	{
+		// A walkie-talkie ignores isTypingChat, so a monster's left click would open the host's mic.
+		if (ControlCenter.Instance == null || ControlCenter.Instance.CurrentMode == ControlCenter.Mode.HOST)
+		{
+			return true;
+		}
+		__result = false;
+		return false;
+	}
 }
